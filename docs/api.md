@@ -60,6 +60,7 @@ The `ProblemDetail` schema is declared in the OpenAPI spec for every 4xx answer:
 | PATCH | `/v1/admin/sources/{id}` | admin | Activate or deactivate a source, or change its topics |
 | DELETE | `/v1/admin/sources/{id}` | admin | Delete a source that has no articles |
 | GET | `/v1/admin/stats` | admin | Dashboard figures over 7 and 30 days |
+| GET | `/v1/admin/status` | admin | Pipeline health: ingestion, origin of the feed, mail queue |
 
 ## Auth
 
@@ -421,13 +422,15 @@ Response **200**, sorted by name:
 ```json
 [{ "id": 3, "name": "Le Journal Tech", "siteUrl": "https://journaltech.example", "feedUrl": "https://journaltech.example/rss", "language": "fr", "license": "Summary and link", "active": true,
    "topics": [{ "id": 2, "slug": "technologie", "label": "Technologie" }, { "id": 5, "slug": "science", "label": "Science" }],
-   "lastFetchedAt": "2026-11-19T10:15:00Z" }]
+   "lastFetchedAt": "2026-11-19T10:15:00Z",
+   "articleStats": { "last7Days": 42, "shortLast7Days": 3, "summaryOnlyLast7Days": 0, "lastIngestedAt": "2026-11-19T10:15:02Z" } }]
 ```
 
 - `topics`: the source's topics, in the admin's order. Its articles inherit them, the first being their main topic. A source without topics is skipped by the ingestion (only possible for sources created before topics existed).
 - `lastFetchedAt`: last successful read of the feed by the ingestion; omitted if it never succeeded.
 - `lastError`: error of the last read, in English; omitted when it succeeded.
 - `license` is omitted when empty.
+- `articleStats`: the health of the source's ingestion over the last 7 days. `last7Days`: articles ingested; `shortLast7Days`: of those, articles under 150 words counted on their page (usually videos, live pages, briefs); `summaryOnlyLast7Days`: articles counted on their feed summary only (page not readable); `lastIngestedAt`: the newest article's ingestion, omitted if the source has none. `POST` answers zeros; `PATCH` answers the current counts.
 
 ### POST /v1/admin/sources
 
@@ -485,3 +488,24 @@ Response **200**. Administrators are left out of every figure except `readers.ad
 - `daily`: 30 entries, one per calendar day in Europe/Paris, oldest first, today last, zero-filled (the example shows two).
 
 Details: [Dashboard figures](features/stats.md).
+
+### GET /v1/admin/status
+
+Response **200**. Timestamps are omitted when there is none.
+
+```json
+{
+  "generatedAt": "2026-11-27T15:08:36Z",
+  "ingestion": { "activeSources": 10, "failingSources": 1, "sourcesWithoutTopics": 0,
+                 "lastReadAt": "2026-11-27T15:00:12Z", "articlesLast24Hours": 64 },
+  "feedLast24Hours": { "shown": 180, "fromRecommendations": 171 },
+  "feedLast7Days": { "shown": 1240, "fromRecommendations": 1150 },
+  "mail": { "pending": 0, "failedLast7Days": 0 }
+}
+```
+
+- `ingestion`: active sources only. `failingSources`: last read failed (`lastError`); `sourcesWithoutTopics`: skipped by the ingestion; `lastReadAt`: the latest successful read of any active source.
+- `feedLast24Hours`, `feedLast7Days`: distinct reader–article impressions (administrators left out), and how many came from a recommendation batch rather than the fallback feed (`requestId` other than `fallback`).
+- `mail`: `pending` waiting to be sent or retried, `oldestPendingAt` when the oldest was queued, `failedLast7Days` given up after the last retry.
+
+Details: [Dashboard figures](features/stats.md#pipeline-status).

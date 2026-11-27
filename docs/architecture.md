@@ -48,12 +48,12 @@ Code is organised by feature, not by technical layer, under `swipread.api`:
 | `user` | Profile, account deletion, saved articles, history | `UserController`, `UserService`, `SavedArticleService`, `HistoryService`, `UserArticleStates`, `User` | [Account, saved and history](features/account.md) |
 | `topic` | Topics, onboarding choices, topic administration | `TopicController`, `TopicService`, `AdminTopicController`, `TopicAdminService`, `Slugs`, `UserTopicsChanged` | [Topics](features/topics.md) |
 | `article` | Reading articles (written by the ingestion) | `ArticleQueryService`, `Article`, `Source` | [Feed](features/feed.md) |
-| `source` | Source administration and topics, feed check, SSRF-safe HTTP client (Apache HttpClient 5 with a controlled DNS resolver) | `AdminSourceController`, `SourceAdminService`, `SourceTopics`, `SourceFetchState`, `RomeFeedProbe`, `SafeHttp`, `FeedAddressPolicy` | [Sources](features/sources.md) |
+| `source` | Source administration and topics, feed check, SSRF-safe HTTP client (Apache HttpClient 5 with a controlled DNS resolver) | `AdminSourceController`, `SourceAdminService`, `SourceTopics`, `SourceArticleCounts`, `SourceFetchState`, `RomeFeedProbe`, `SafeHttp`, `FeedAddressPolicy` | [Sources](features/sources.md) |
 | `ingestion` | Scheduled reading of the sources' feeds and article pages, saving new articles with their topics | `IngestionJob`, `IngestionService`, `FeedReader`, `PageReader`, `ArticleText`, `RobotsRules` | [Ingestion](features/ingestion.md) |
 | `feed` | Redis stock, paging, refill, fallback | `FeedService`, `FeedStore`, `FeedRefiller`, `FallbackFeedProvider`, `TopicsChangedListener` | [Feed](features/feed.md) |
 | `reco` | Recommender client, mock (recommendations and stream consumer) | `RecommendationClient`, `HttpRecommendationClient`, `MockRecommendationClient`, `MockEventsConsumer` | [Recommendation](features/recommendation.md) |
 | `event` | Event collection, aggregation and publication | `EventService`, `EventRepository`, `EventOutbox`, `OutboxRelay`, `EventStreamPublisher`, `EventPartitionJob`, `EventErasure` | [Events](features/events.md) |
-| `stats` | Dashboard figures for the administration | `AdminStatsController`, `StatsService` | [Dashboard figures](features/stats.md) |
+| `stats` | Dashboard figures and pipeline status for the administration | `AdminStatsController`, `StatsService`, `AdminStatusController`, `StatusService` | [Dashboard figures](features/stats.md) |
 | `mail` | Mails: outbox, SMTP relay with retries, common template | `MailOutbox`, `MailRelay`, `MailTemplate`, `MailMessage`, `MailProperties` | [Mail](features/mail.md) |
 | `security` | JWT, roles, CORS, Spring Security setup | `SecurityConfig`, `JwtService`, `CorsProperties`, `@CurrentUserId` | below |
 | `common` | Cross-cutting | `ApiExceptionHandler`, `ApiException`, `IdGenerator`, `OpenApiConfig`, `ValidationConfig`, `ClockConfig`, `SchedulingConfig` | below |

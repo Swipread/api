@@ -13,6 +13,8 @@ Administration of the RSS and Atom feeds the [ingestion](ingestion.md) reads, wi
 
 All require the `ADMIN` role. Details: [API reference](../api.md#administration).
 
+**Ingestion health.** Each source in the responses carries `articleStats` (`SourceArticleCounts`, one grouped query for the list): articles ingested in the last 7 days, those under 150 words counted on their page (`SHORT_WORDS`: videos, live pages, briefs, a sign the feed brings little to read), those counted on their summary only (`word_count_from_summary`), and the newest article's ingestion time. A source that stops bringing articles shows `last7Days` at 0 while `lastFetchedAt` stays recent.
+
 ## Adding a source
 
 `SourceAdminService.create`:
