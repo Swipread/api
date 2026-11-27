@@ -54,13 +54,16 @@ class RoleIntegrationTest extends IntegrationTest {
     }
 
     @Test
-    void promotionTakesEffectWithTheNextToken() throws Exception {
+    void aTokenWhoseRoleChangedIsRefusedUntilRenewed() throws Exception {
         String email = "promoted-" + UUID.randomUUID() + "@example.org";
         String before = register(email);
         jdbc.update("UPDATE app.users SET role = 'ADMIN' WHERE email = ?", email);
 
+        // Le token porte encore READER : refusé (401), le front le renouvelle et rejoue la requête
+        mvc.perform(get("/v1/me").header("Authorization", "Bearer " + before))
+                .andExpect(status().isUnauthorized());
         mvc.perform(get(ADMIN_ROUTE).header("Authorization", "Bearer " + before))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
         mvc.perform(get(ADMIN_ROUTE).header("Authorization", "Bearer " + login(email)))
                 .andExpect(status().isNotFound());
     }

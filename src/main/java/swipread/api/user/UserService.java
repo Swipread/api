@@ -6,10 +6,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 import swipread.api.common.ApiException;
 import swipread.api.event.EventErasure;
 import swipread.api.feed.FeedStore;
+import swipread.api.mail.MailMessage;
 import swipread.api.mail.MailOutbox;
 import swipread.api.topic.TopicService;
 import swipread.api.user.dto.MeResponse;
 import swipread.api.user.dto.UpdateMeRequest;
+
+import java.util.function.Function;
 
 @Service
 public class UserService {
@@ -53,11 +56,26 @@ public class UserService {
      * La reco est prévenue par un message user_deleted pour effacer le profil et les lots du lecteur.
      */
     public void delete(String userId) {
+        erase(userId, null);
+    }
+
+    /**
+     * Suppression par un administrateur : le même effacement, puis un mail qui prévient la personne (mis en file
+     * après l'oubli de ses mails en attente, dans la même transaction).
+     */
+    public void deleteByAdmin(String userId, Function<User, MailMessage> notice) {
+        erase(userId, notice);
+    }
+
+    private void erase(String userId, Function<User, MailMessage> notice) {
         transaction.executeWithoutResult(status -> {
             User user = get(userId);
             eventErasure.eraseUser(userId);
             mailOutbox.forget(user.getEmail());
             users.delete(user);
+            if (notice != null) {
+                mailOutbox.enqueue(notice.apply(user));
+            }
         });
         // Après le commit, pour ne rien effacer si la suppression échoue. Un remplissage déjà lancé peut recréer le
         // stock : il expire en 6 h et le token du compte supprimé est refusé.

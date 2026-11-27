@@ -34,6 +34,8 @@ import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
+import swipread.api.user.Role;
 
 @Configuration(proxyBeanMethods = false)
 class SecurityConfig {
@@ -69,8 +71,8 @@ class SecurityConfig {
     }
 
     /**
-     * Le claim roles du JWT donne les autorités ROLE_READER ou ROLE_ADMIN. Un changement de rôle en base ne prend
-     * effet qu'au prochain token.
+     * Le claim roles du JWT donne les autorités ROLE_READER ou ROLE_ADMIN ; currentAccount garantit qu'il est encore
+     * le rôle du compte en base.
      */
     private static JwtAuthenticationConverter jwtAuthenticationConverter() {
         var authorities = new JwtGrantedAuthoritiesConverter();
@@ -103,18 +105,29 @@ class SecurityConfig {
     @Bean
     JwtDecoder jwtDecoder(SecretKey jwtSigningKey, UserRepository users) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(jwtSigningKey).macAlgorithm(MacAlgorithm.HS256).build();
-        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefault(), existingAccount(users)));
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefault(), currentAccount(users)));
         return decoder;
     }
 
     /**
-     * Refuse le token d'un compte supprimé, pour qu'il ne réécrive pas de données personnelles (événements, stock).
+     * Refuse le token d'un compte supprimé, pour qu'il ne réécrive pas de données personnelles (événements, stock), et
+     * celui dont le rôle a changé depuis : un administrateur repassé lecteur perd l'accès dès sa requête suivante. Le
+     * front renouvelle alors le token, qui porte le nouveau rôle. Une seule lecture en base, comme avant pour
+     * l'existence du compte.
      */
-    private static OAuth2TokenValidator<Jwt> existingAccount(UserRepository users) {
+    private static OAuth2TokenValidator<Jwt> currentAccount(UserRepository users) {
         OAuth2Error deleted = new OAuth2Error("invalid_token", "Account no longer exists", null);
-        return jwt -> users.existsById(jwt.getSubject())
-                ? OAuth2TokenValidatorResult.success()
-                : OAuth2TokenValidatorResult.failure(deleted);
+        OAuth2Error roleChanged = new OAuth2Error("invalid_token", "Role changed: renew the token", null);
+        return jwt -> {
+            Optional<Role> role = users.findRoleById(jwt.getSubject());
+            if (role.isEmpty()) {
+                return OAuth2TokenValidatorResult.failure(deleted);
+            }
+            List<String> claimed = jwt.getClaimAsStringList(JwtService.ROLES_CLAIM);
+            return claimed != null && claimed.equals(List.of(role.get().name()))
+                    ? OAuth2TokenValidatorResult.success()
+                    : OAuth2TokenValidatorResult.failure(roleChanged);
+        };
     }
 
     @Bean
