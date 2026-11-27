@@ -1,0 +1,27 @@
+meta {
+  name: List accounts with a search
+  type: http
+  seq: 21
+}
+
+get {
+  url: {{baseUrl}}/v1/admin/users?q={{managedQuery}}
+  body: none
+  auth: inherit
+}
+
+script:pre-request {
+  // Encodée : le + des adresses de test serait lu comme une espace
+  bru.setVar("managedQuery", encodeURIComponent(bru.getVar("managedEmail")));
+}
+
+tests {
+  test("200 avec le compte, sans page suivante", function () {
+    expect(res.getStatus()).to.equal(200);
+    const items = res.getBody().items;
+    expect(items).to.have.lengthOf(1);
+    expect(items[0]).to.include({ id: bru.getVar("managedUserId"), role: "READER", emailVerified: false, openedArticles: 0 });
+    expect(items[0]).to.include.keys("email", "displayName", "createdAt");
+    expect(res.getBody().nextCursor).to.equal(undefined);
+  });
+}

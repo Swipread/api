@@ -1,0 +1,17 @@
+meta {
+  name: Delete the account
+  type: http
+  seq: 25
+}
+
+delete {
+  url: {{baseUrl}}/v1/admin/users/{{managedUserId}}
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("204", function () {
+    expect(res.getStatus()).to.equal(204);
+  });
+}

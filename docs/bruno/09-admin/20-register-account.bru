@@ -1,0 +1,34 @@
+meta {
+  name: Register an account to manage
+  type: http
+  seq: 20
+}
+
+post {
+  url: {{baseUrl}}/v1/auth/register
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "{{managedEmail}}",
+    "password": "{{password}}",
+    "displayName": "Managed account"
+  }
+}
+
+script:pre-request {
+  bru.setVar("managedEmail", `smoke-managed+${Date.now()}@example.org`);
+}
+
+tests {
+  test("201 avec un token", function () {
+    expect(res.getStatus()).to.equal(201);
+    bru.setVar("managedUserId", res.getBody().userId);
+  });
+}
+
+docs {
+  Compte jetable que l'administrateur promeut puis supprime.
+}

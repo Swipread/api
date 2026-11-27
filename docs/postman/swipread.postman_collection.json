@@ -2434,6 +2434,229 @@
               }
             }
           ]
+        },
+        {
+          "name": "Register an account to manage",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/v1/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{managedEmail}}\",\n  \"password\": \"{{password}}\",\n  \"displayName\": \"Managed account\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Compte jetable que l'administrateur promeut puis supprime."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"managedEmail\", `smoke-managed+${Date.now()}@example.org`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"201 avec un token\", function () {",
+                  "  pm.response.to.have.status(201);",
+                  "  pm.collectionVariables.set(\"managedUserId\", pm.response.json().userId);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List accounts with a search",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/v1/admin/users?q={{managedQuery}}"
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Encodée : le + des adresses de test serait lu comme une espace",
+                  "pm.collectionVariables.set(\"managedQuery\", encodeURIComponent(pm.collectionVariables.get(\"managedEmail\")));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 avec le compte, sans page suivante\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const items = pm.response.json().items;",
+                  "  pm.expect(items).to.have.lengthOf(1);",
+                  "  pm.expect(items[0]).to.include({ id: pm.collectionVariables.get(\"managedUserId\"), role: \"READER\", emailVerified: false, openedArticles: 0 });",
+                  "  pm.expect(items[0]).to.include.keys(\"email\", \"displayName\", \"createdAt\");",
+                  "  pm.expect(pm.response.json().nextCursor).to.equal(undefined);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Find the admin account",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/v1/admin/users?q=admin%40swipread.dev"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 avec le compte administrateur\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const admin = pm.response.json().items.find(u => u.email === \"admin@swipread.dev\");",
+                  "  pm.expect(admin.role).to.equal(\"ADMIN\");",
+                  "  pm.collectionVariables.set(\"adminUserId\", admin.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Change own role (409)",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": "{{baseUrl}}/v1/admin/users/{{adminUserId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"READER\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"409\", function () {",
+                  "  pm.response.to.have.status(409);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Promote the account",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": "{{baseUrl}}/v1/admin/users/{{managedUserId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"ADMIN\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 administrateur\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().role).to.equal(\"ADMIN\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete the account",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/v1/admin/users/{{managedUserId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"204\", function () {",
+                  "  pm.response.to.have.status(204);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Deletion mail received (Mailpit)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{mailpitUrl}}/api/v1/search?query={{mailQuery}}",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Encodée : le + des adresses de test serait lu comme une espace",
+                  "pm.collectionVariables.set(\"mailQuery\", encodeURIComponent(`to:\"${pm.collectionVariables.get(\"managedEmail\")}\" subject:\"Votre compte Swipread a été supprimé\"`));",
+                  "// Le relais des mails passe toutes les secondes en dev",
+                  "setTimeout(function () {}, 2000);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"un mail de suppression reçu par Mailpit\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().messages).to.have.lengthOf(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
       ]
     }

@@ -1,0 +1,23 @@
+meta {
+  name: Change own role (409)
+  type: http
+  seq: 23
+}
+
+patch {
+  url: {{baseUrl}}/v1/admin/users/{{adminUserId}}
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "role": "READER"
+  }
+}
+
+tests {
+  test("409", function () {
+    expect(res.getStatus()).to.equal(409);
+  });
+}

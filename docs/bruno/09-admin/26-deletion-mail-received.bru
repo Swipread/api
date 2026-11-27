@@ -1,0 +1,25 @@
+meta {
+  name: Deletion mail received (Mailpit)
+  type: http
+  seq: 26
+}
+
+get {
+  url: {{mailpitUrl}}/api/v1/search?query={{mailQuery}}
+  body: none
+  auth: none
+}
+
+script:pre-request {
+  // Encodée : le + des adresses de test serait lu comme une espace
+  bru.setVar("mailQuery", encodeURIComponent(`to:"${bru.getVar("managedEmail")}" subject:"Votre compte Swipread a été supprimé"`));
+  // Le relais des mails passe toutes les secondes en dev
+  await new Promise(resolve => setTimeout(resolve, 2000));
+}
+
+tests {
+  test("un mail de suppression reçu par Mailpit", function () {
+    expect(res.getStatus()).to.equal(200);
+    expect(res.getBody().messages).to.have.lengthOf(1);
+  });
+}
