@@ -19,7 +19,7 @@ Backend d'un réseau social type TikTok où l'on scrolle des articles recommand�
 
 ## Architecture
 
-- Organisation par fonctionnalité, pas par couche : `auth`, `user`, `topic`, `article`, `source`, `feed`, `event`, `reco`, plus `common` (erreurs, config transverse) et `security`.
+- Organisation par fonctionnalité, pas par couche : `auth`, `user`, `topic`, `article`, `source`, `feed`, `event`, `reco`, `mail`, `stats`, plus `common` (erreurs, config transverse) et `security`.
 - Routes `/v1/admin/**` réservées au rôle `ADMIN` (claim `roles` du JWT).
 - DTO en records Java. Jamais d'entité JPA exposée dans l'API.
 - Schéma géré uniquement par Flyway (`src/main/resources/db/migration`), Hibernate en `ddl-auto: validate`. Une migration commitée n'est jamais modifiée : on en ajoute une nouvelle.

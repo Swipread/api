@@ -59,6 +59,7 @@ The `ProblemDetail` schema is declared in the OpenAPI spec for every 4xx answer:
 | POST | `/v1/admin/sources` | admin | Add a source (the feed is checked first) |
 | PATCH | `/v1/admin/sources/{id}` | admin | Activate or deactivate a source, or change its topics |
 | DELETE | `/v1/admin/sources/{id}` | admin | Delete a source that has no articles |
+| GET | `/v1/admin/stats` | admin | Dashboard figures over 7 and 30 days |
 
 ## Auth
 
@@ -463,3 +464,24 @@ A partial update: `active`, `topicIds`, or both; an absent field is left unchang
 ### DELETE /v1/admin/sources/{id}
 
 Response **204**. Error **409** if the source already has articles: deactivate it instead, because deleting its articles would erase readers' saved lists and history. Error **404** if the source does not exist.
+
+### GET /v1/admin/stats
+
+Response **200**. Administrators are left out of every figure except `readers.admins`.
+
+```json
+{
+  "generatedAt": "2026-11-27T14:41:41Z",
+  "readers": { "total": 27, "unverified": 3, "admins": 1 },
+  "last7Days": { "newReaders": 2, "activeReaders": 6, "viewed": 412, "opened": 58, "read": 31,
+                 "liked": 12, "saved": 9, "shared": 2, "hidden": 14 },
+  "last30Days": { "newReaders": 9, "activeReaders": 15, "viewed": 1630, "opened": 240, "read": 122,
+                  "liked": 47, "saved": 33, "shared": 6, "hidden": 51 },
+  "daily": [{ "date": "2026-10-29", "opened": 7, "read": 4 }, { "date": "2026-11-27", "opened": 9, "read": 5 }]
+}
+```
+
+- `last7Days`, `last30Days`: rolling periods. `activeReaders`: at least one `view` event. `viewed`, `opened`, `read`: distinct reader–article pairs. `liked`, `saved`, `hidden`: current state, dated in the period. `shared`: share events.
+- `daily`: 30 entries, one per calendar day in Europe/Paris, oldest first, today last, zero-filled (the example shows two).
+
+Details: [Dashboard figures](features/stats.md).
