@@ -61,6 +61,9 @@ The `ProblemDetail` schema is declared in the OpenAPI spec for every 4xx answer:
 | DELETE | `/v1/admin/sources/{id}` | admin | Delete a source that has no articles |
 | GET | `/v1/admin/stats` | admin | Dashboard figures over 7 and 30 days |
 | GET | `/v1/admin/status` | admin | Pipeline health: ingestion, origin of the feed, mail queue |
+| GET | `/v1/admin/users` | admin | Accounts, newest first, with a search |
+| PATCH | `/v1/admin/users/{id}` | admin | Change the role of an account (not your own) |
+| DELETE | `/v1/admin/users/{id}` | admin | Delete an account (not your own); the person is told by mail |
 
 ## Auth
 
@@ -112,7 +115,7 @@ No body and no `Authorization` header: only the `swipread_refresh` cookie (`cred
 - **Rotation.** The cookie is replaced with a new refresh token, valid for 30 days again (sliding lifetime). The previous one stops working.
 - **Concurrent tabs.** A token replaced less than 10 seconds ago still gets an access token, without a new cookie (the browser already has the new one).
 - **Reuse.** A replaced token presented later is treated as stolen: the whole session of that device is revoked, including the newest token.
-- The role is read from the database: a promotion to `ADMIN` takes effect at the next renewal.
+- The role is read from the database, so the new access token carries the account's current role.
 
 Error **401** `"Invalid refresh token"` (missing, unknown, expired, revoked or reused cookie), with the cookie cleared: the client must send the reader to the login screen.
 
@@ -198,7 +201,7 @@ Response **200**:
 
 `emailVerified` is `true` once the reader clicked the link sent by mail. Accounts created before the verification existed start unconfirmed.
 
-`role` is `READER` or `ADMIN`. Only `ADMIN` can call `/v1/admin/**`; other accounts get **403**. The role is also carried by the access token, so a change takes effect at the next token renewal (15 minutes at most).
+`role` is `READER` or `ADMIN`. Only `ADMIN` can call `/v1/admin/**`; other accounts get **403**. Every request also checks the token's role against the database: a token whose role changed since it was issued is refused with **401** `"Role changed: renew the token"`, and the client renews it (the new token carries the new role) and replays the request. A promotion or demotion therefore applies from the account's next request.
 
 ### POST /v1/me/verification-email
 
@@ -509,3 +512,28 @@ Response **200**. Timestamps are omitted when there is none.
 - `mail`: `pending` waiting to be sent or retried, `oldestPendingAt` when the oldest was queued, `failedLast7Days` given up after the last retry.
 
 Details: [Dashboard figures](features/stats.md#pipeline-status).
+
+### GET /v1/admin/users
+
+Query: `q` (optional) searches the email and the display name, case-insensitive, `%` and `_` taken literally; `cursor` (from `nextCursor`); `limit` 1 to 100, default 50. Response **200**, newest accounts first; `nextCursor` is omitted on the last page. Error **400** `"Invalid cursor"`.
+
+```json
+{ "items": [{ "id": "u_01J…", "email": "lea@example.org", "displayName": "Léa", "createdAt": "2026-11-20T09:12:00Z",
+              "role": "READER", "emailVerified": true, "lastActiveAt": "2026-11-27T07:45:10Z", "openedArticles": 38 }],
+  "nextCursor": "MjAyNi0x…" }
+```
+
+- `lastActiveAt`: the account's latest event (view, open, like…), omitted if it has none. `openedArticles`: articles opened at their publisher.
+- Administrators are listed too. What a reader read, liked or saved is not exposed (user's choice, 2026-11-27).
+
+### PATCH /v1/admin/users/{id}
+
+```json
+{ "role": "ADMIN" }
+```
+
+`role`: `READER` or `ADMIN` (400 otherwise). Response **200** in the `GET /v1/admin/users` item format. The change applies from the account's next request (see `GET /v1/me`). Errors **409** `"You cannot change your own role"` (so at least one administrator always remains), **404** unknown account.
+
+### DELETE /v1/admin/users/{id}
+
+Response **204**. The same erasure as `DELETE /v1/me` (events, topics, saved and history, refresh tokens, Redis keys, `user_deleted` on the stream), and a mail « Votre compte Swipread a été supprimé » tells the person. Errors **409** `"Delete your own account from your profile"`, **404** unknown account.

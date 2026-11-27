@@ -69,6 +69,14 @@ A late event (an `open` sent after a more recent one) does not move `opened_at` 
 
 The access token still held by the client is refused at the next request (the account no longer exists). A refill that was already running may recreate a stock key for the deleted user; nobody can read it and it expires after 6 hours.
 
+## Administration of accounts
+
+`AdminUserController` and `AdminUserService` (`/v1/admin/users`, `ADMIN` only):
+
+- **List.** Newest first, cursor on `(created_at, id)` (the same `ArticleCursor` encoding as the saved list), `q` matched with `LIKE` on the lowercased email and display name, wildcards escaped. Each item: email, display name, creation, role, verified, `lastActiveAt` (latest `app.events.occurred_at`), `openedArticles` (`user_articles.opened_at` set). What a reader read, liked or saved is deliberately not exposed (user's choice, 2026-11-27).
+- **Role.** `PATCH` with `role`. An administrator cannot change their own role (409), so at least one always remains. The change is logged (`Admin {id} set the role of {id} to …`) and applies from the account's next request ([Authentication](auth.md), role check).
+- **Deletion.** `UserService.deleteByAdmin` runs the same erasure as above in one transaction, then queues the notice « Votre compte Swipread a été supprimé » (after `MailOutbox.forget` has dropped the person's pending mails, so the notice is not dropped with them). An administrator cannot delete their own account here (409: use `DELETE /v1/me`). Logged as `Admin {id} deleted the account {id}`.
+
 ## Tests
 
-`AccountIntegrationTest` (rename, deletion across database, Redis and the stream, token refused afterwards, email reusable), `SavedArticlesIntegrationTest` (cursor paging, hidden articles excluded, `unsave`, topics sorted by confidence, `liked`), `HistoryIntegrationTest` (opened only, order by latest opening, late events, hidden excluded, cursor), `UserArticleStatesIntegrationTest`.
+`AccountIntegrationTest` (rename, deletion across database, Redis and the stream, token refused afterwards, email reusable), `SavedArticlesIntegrationTest` (cursor paging, hidden articles excluded, `unsave`, topics sorted by confidence, `liked`), `HistoryIntegrationTest` (opened only, order by latest opening, late events, hidden excluded, cursor), `UserArticleStatesIntegrationTest`, `AdminUsersIntegrationTest` (search on email and name with wildcards taken literally, paging, promotion and demotion applied from the next request, own account refused, deletion with its mail read in Mailpit, readers forbidden).

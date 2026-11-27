@@ -113,6 +113,24 @@ sequenceDiagram
     A-->>C: 401 (the account no longer exists)
 ```
 
+An administrator's `DELETE /v1/admin/users/{id}` runs the same erasure and also mails the person.
+
+## Role change
+
+The token's role is checked against the database on every request, so a promotion or demotion applies at once.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Client
+    participant A as API
+    C->>A: request with a token issued before a role change
+    A-->>C: 401 Role changed: renew the token
+    C->>A: POST /v1/auth/refresh (cookie)
+    A-->>C: new access token with the current role
+    C->>A: the same request again
+```
+
 ## Adding a source
 
 ```mermaid

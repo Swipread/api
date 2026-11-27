@@ -79,7 +79,7 @@ Also check:
 
 - **Same site.** The web app and the API must share a registrable domain (`app.example.com` and `api.example.com`): the refresh cookie is `SameSite=Strict` and is not sent across sites.
 - **HTTPS.** Keep `SWIPREAD_AUTH_REFRESH_COOKIE_SECURE=true` (the default) and terminate TLS in front of the API.
-- **First administrator.** `admin@swipread.dev` only exists in `dev` and `test`. In production, promote an existing account: `UPDATE app.users SET role = 'ADMIN' WHERE email = '…'`. It takes effect at the account's next token renewal (15 minutes at most).
+- **First administrator.** `admin@swipread.dev` only exists in `dev` and `test`. In production, promote the first account in SQL: `UPDATE app.users SET role = 'ADMIN' WHERE email = '…'`; it applies from its next request. Further administrators are promoted from the administration.
 - **Swagger.** Swagger UI and `/v3/api-docs` are public by default. Turn them off if needed with `SPRINGDOC_API_DOCS_ENABLED=false` and `SPRINGDOC_SWAGGER_UI_ENABLED=false`.
 - **Time zone.** The JVM time zone has no effect: dates are handled as `Instant` and SQL sessions run in UTC.
 - **Several instances.** Nothing is kept in memory between requests. The refill lock is in Redis, the outbox and mail relays use `FOR UPDATE SKIP LOCKED`, the partition job uses `CREATE TABLE IF NOT EXISTS`, and an ingestion pass holds a PostgreSQL advisory lock: all of them are safe on every instance.

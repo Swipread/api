@@ -66,7 +66,7 @@ flowchart TD
 - **Reuse.** A replaced token presented after the grace period means someone else holds an older copy: the family is revoked and every holder must log in again.
 - **Logout** revokes the whole family of the presented token.
 - **Purge.** A nightly job (03:30 UTC) deletes tokens expired for more than a day.
-- **Role refresh.** The access token issued at renewal reads the role from the database, so a promotion or demotion applies within 15 minutes.
+- **Role check.** Every request checks the token's role against the database (the same lookup that refuses a deleted account): a token whose role changed is refused with 401 `"Role changed: renew the token"`, the client renews it and replays the request. A promotion or demotion applies from the account's next request, and a demoted administrator loses the administration at once.
 
 ### Cookie and CSRF
 
@@ -80,7 +80,7 @@ The refresh endpoints authenticate with a cookie, so they could be targeted by c
 - **Login** answers 401 `"Invalid email or password"` for any mismatch, and runs a BCrypt check against a dummy hash when the email is unknown, so timing does not reveal accounts.
 - **Password change** (`AuthService.changePassword`): the current password must match and the new one must differ (400 with `errors[].code` `WrongPassword` or `SamePassword`, built by `ApiException.fieldRejected`). In the same transaction, `RefreshTokenService.revokeOtherSessions` revokes every refresh token of the reader except the family of the cookie sent, if it is the reader's, and a notice is queued (`AccountMails.passwordChanged`). It sits under `/v1/auth` because the cookie is scoped to that path, but unlike the other auth endpoints it needs the access token.
 - **Forgotten password** (`PasswordResetService`): `requestLink` looks the account up by normalised email; if there is one and fewer than one link in the last minute and five in 24 hours, it revokes the older reset links and queues `AccountMails.resetPassword` with a link `<web>/reinitialiser-mot-de-passe?token=…` valid 1 hour. Unknown address or limit reached: nothing happens, and the endpoint answers 202 anyway, so neither reveals an account (a log line notes a skipped link). `reset` consumes the token, sets the BCrypt hash, marks the address verified, revokes the remaining reset and verification links and every refresh token (`revokeOtherSessions(userId, null)`), and queues `AccountMails.passwordReset`, all in one transaction. The two endpoints are public and do not sign in. The response time may differ slightly between a known and an unknown address (an insert and a mail queued); there is no per-IP limit in the API.
-- **Roles**: `READER` (default) or `ADMIN` (column `app.users.role`, migration V3). There is no endpoint to change a role; see [Configuration](../configuration.md#production-checklist).
+- **Roles**: `READER` (default) or `ADMIN` (column `app.users.role`, migration V3). Administrators change roles from the administration ([Account](account.md#administration-of-accounts)); the first one is promoted in SQL, see [Configuration](../configuration.md#production-checklist).
 
 ## Tests
 

@@ -45,7 +45,7 @@ Code is organised by feature, not by technical layer, under `swipread.api`:
 | Package | Purpose | Main classes | Guide |
 | --- | --- | --- | --- |
 | `auth` | Sign-up, login, refresh tokens (HttpOnly cookie, rotation, logout) | `AuthController`, `AuthService`, `RefreshTokenService`, `RefreshCookies`, `AuthProperties` | [Authentication](features/auth.md) |
-| `user` | Profile, account deletion, saved articles, history | `UserController`, `UserService`, `SavedArticleService`, `HistoryService`, `UserArticleStates`, `User` | [Account, saved and history](features/account.md) |
+| `user` | Profile, account deletion, saved articles, history, administration of accounts | `UserController`, `UserService`, `SavedArticleService`, `HistoryService`, `UserArticleStates`, `User`, `AdminUserController`, `AdminUserService` | [Account, saved and history](features/account.md) |
 | `topic` | Topics, onboarding choices, topic administration | `TopicController`, `TopicService`, `AdminTopicController`, `TopicAdminService`, `Slugs`, `UserTopicsChanged` | [Topics](features/topics.md) |
 | `article` | Reading articles (written by the ingestion) | `ArticleQueryService`, `Article`, `Source` | [Feed](features/feed.md) |
 | `source` | Source administration and topics, feed check, SSRF-safe HTTP client (Apache HttpClient 5 with a controlled DNS resolver) | `AdminSourceController`, `SourceAdminService`, `SourceTopics`, `SourceArticleCounts`, `SourceFetchState`, `RomeFeedProbe`, `SafeHttp`, `FeedAddressPolicy` | [Sources](features/sources.md) |

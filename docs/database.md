@@ -216,4 +216,4 @@ The login role the recommender connects with is created by operations and joined
 
 ## Promoting an administrator
 
-There is no endpoint for it: `UPDATE app.users SET role = 'ADMIN' WHERE email = '…'`. It takes effect at the account's next token renewal.
+An administrator does it from the administration (`PATCH /v1/admin/users/{id}`). The very first one, on a fresh database, is promoted in SQL: `UPDATE app.users SET role = 'ADMIN' WHERE email = '…'`. Either way it applies from the account's next request: the token's role is checked against this column.
