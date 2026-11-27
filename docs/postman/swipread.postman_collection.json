@@ -2375,6 +2375,36 @@
               }
             }
           ]
+        },
+        {
+          "name": "Dashboard stats",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/v1/admin/stats"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 avec les lecteurs, deux périodes et 30 jours\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.all.keys(\"generatedAt\", \"readers\", \"last7Days\", \"last30Days\", \"daily\");",
+                  "  pm.expect(body.readers).to.have.all.keys(\"total\", \"unverified\", \"admins\");",
+                  "  pm.expect(body.readers.admins).to.be.at.least(1);",
+                  "  pm.expect(body.last7Days).to.have.all.keys(\"newReaders\", \"activeReaders\", \"viewed\", \"opened\", \"read\",",
+                  "    \"liked\", \"saved\", \"shared\", \"hidden\");",
+                  "  pm.expect(body.last30Days.viewed).to.be.at.least(body.last7Days.viewed);",
+                  "  pm.expect(body.daily).to.have.lengthOf(30);",
+                  "  pm.expect(body.daily[29]).to.have.all.keys(\"date\", \"opened\", \"read\");",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
       ]
     }

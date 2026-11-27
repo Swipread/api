@@ -1,0 +1,26 @@
+meta {
+  name: Dashboard stats
+  type: http
+  seq: 18
+}
+
+get {
+  url: {{baseUrl}}/v1/admin/stats
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("200 avec les lecteurs, deux périodes et 30 jours", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body).to.have.all.keys("generatedAt", "readers", "last7Days", "last30Days", "daily");
+    expect(body.readers).to.have.all.keys("total", "unverified", "admins");
+    expect(body.readers.admins).to.be.at.least(1);
+    expect(body.last7Days).to.have.all.keys("newReaders", "activeReaders", "viewed", "opened", "read",
+      "liked", "saved", "shared", "hidden");
+    expect(body.last30Days.viewed).to.be.at.least(body.last7Days.viewed);
+    expect(body.daily).to.have.lengthOf(30);
+    expect(body.daily[29]).to.have.all.keys("date", "opened", "read");
+  });
+}
