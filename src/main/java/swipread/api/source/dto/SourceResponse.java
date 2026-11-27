@@ -16,11 +16,12 @@ public record SourceResponse(int id, String name, String siteUrl, String feedUrl
                              @Schema(description = "Last successful read of the feed by the ingestion; null if never")
                              Instant lastFetchedAt,
                              @Schema(description = "Error of the last read; null when it succeeded")
-                             String lastError) {
+                             String lastError,
+                             SourceArticleStats articleStats) {
 
-    public static SourceResponse from(Source source, List<TopicResponse> topics) {
+    public static SourceResponse from(Source source, List<TopicResponse> topics, SourceArticleStats articleStats) {
         return new SourceResponse(source.getId(), source.getName(), source.getSiteUrl(), source.getFeedUrl(),
                 source.getLanguage(), source.getLicense(), source.isActive(), topics, source.getLastFetchedAt(),
-                source.getLastError());
+                source.getLastError(), articleStats);
     }
 }

@@ -173,6 +173,48 @@ class AdminSourcesIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    void sourcesShowTheirRecentShortAndSummaryOnlyArticles() throws Exception {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        Integer id = jdbc.queryForObject("""
+                INSERT INTO app.sources (name, site_url, feed_url, language)
+                VALUES ('Stats source', 'https://stats.example.org', ?, 'fr') RETURNING id
+                """, Integer.class, "https://stats.example.org/" + suffix + "/rss");
+        // Récent et long, récent et court, récent compté sur le résumé, ancien
+        String[][] articles = {{"long", "500", "false", "1 hour"}, {"short", "80", "false", "2 hours"},
+                {"summary", "40", "true", "3 hours"}, {"old", "900", "false", "10 days"}};
+        for (String[] article : articles) {
+            jdbc.update("""
+                    INSERT INTO app.articles (id, source_id, url, title, summary, language, word_count,
+                                              word_count_from_summary, published_at, ingested_at)
+                    VALUES (?, ?, ?, 'T', 'S', 'fr', ?, ?, now(), now() - ?::interval)
+                    """, "a_st" + suffix + article[0], id, "https://stats.example.org/" + suffix + "/" + article[0],
+                    Integer.parseInt(article[1]), Boolean.parseBoolean(article[2]), article[3]);
+        }
+        RegisteredUser admin = loginAdmin();
+
+        JsonNode list = json.readTree(mvc.perform(get("/v1/admin/sources").header("Authorization", admin.bearer()))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        JsonNode stats = null;
+        for (JsonNode source : list) {
+            if (source.get("id").asInt() == id) {
+                stats = source.get("articleStats");
+            }
+        }
+        assertThat(stats).isNotNull();
+        assertThat(stats.get("last7Days").asLong()).isEqualTo(3);
+        assertThat(stats.get("shortLast7Days").asLong()).isEqualTo(1);
+        assertThat(stats.get("summaryOnlyLast7Days").asLong()).isEqualTo(1);
+        assertThat(stats.get("lastIngestedAt").isNull()).isFalse();
+
+        // La réponse d'une modification porte les mêmes compteurs
+        mvc.perform(patch("/v1/admin/sources/" + id).header("Authorization", admin.bearer())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"active\": false}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.articleStats.last7Days").value(3))
+                .andExpect(jsonPath("$.articleStats.shortLast7Days").value(1));
+    }
+
+    @Test
     void invalidBodiesAreRejected() throws Exception {
         RegisteredUser admin = loginAdmin();
         mvc.perform(post("/v1/admin/sources").header("Authorization", admin.bearer())

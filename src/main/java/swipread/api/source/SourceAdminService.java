@@ -10,11 +10,15 @@ import swipread.api.article.ArticleRepository;
 import swipread.api.article.Source;
 import swipread.api.common.ApiException;
 import swipread.api.source.dto.CreateSourceRequest;
+import swipread.api.source.dto.SourceArticleStats;
 import swipread.api.source.dto.SourceResponse;
 import swipread.api.source.dto.UpdateSourceRequest;
 import swipread.api.topic.TopicRepository;
 import swipread.api.topic.dto.TopicResponse;
 
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -32,22 +36,33 @@ public class SourceAdminService {
     private final ArticleRepository articles;
     private final FeedProbe probe;
     private final TransactionTemplate transaction;
+    private final SourceArticleCounts articleCounts;
+    private final Clock clock;
 
     SourceAdminService(SourceRepository sources, SourceTopics sourceTopics, TopicRepository topics,
-                       ArticleRepository articles, FeedProbe probe, TransactionTemplate transaction) {
+                       ArticleRepository articles, FeedProbe probe, TransactionTemplate transaction,
+                       SourceArticleCounts articleCounts, Clock clock) {
         this.sources = sources;
         this.sourceTopics = sourceTopics;
         this.topics = topics;
         this.articles = articles;
         this.probe = probe;
         this.transaction = transaction;
+        this.articleCounts = articleCounts;
+        this.clock = clock;
+    }
+
+    private Instant weekAgo() {
+        return clock.instant().minus(Duration.ofDays(7));
     }
 
     @Transactional(readOnly = true)
     public List<SourceResponse> list() {
         Map<Integer, List<TopicResponse>> topicsBySource = sourceTopics.all();
+        Map<Integer, SourceArticleStats> statsBySource = articleCounts.all(weekAgo());
         return sources.findAllByOrderByNameAsc().stream()
-                .map(source -> SourceResponse.from(source, topicsBySource.getOrDefault(source.getId(), List.of())))
+                .map(source -> SourceResponse.from(source, topicsBySource.getOrDefault(source.getId(), List.of()),
+                        statsBySource.getOrDefault(source.getId(), SourceArticleStats.NONE)))
                 .toList();
     }
 
@@ -77,7 +92,7 @@ public class SourceAdminService {
             return transaction.execute(status -> {
                 Source saved = sources.saveAndFlush(source);
                 sourceTopics.replace(saved.getId(), request.topicIds());
-                return SourceResponse.from(saved, sourceTopics.of(saved.getId()));
+                return SourceResponse.from(saved, sourceTopics.of(saved.getId()), SourceArticleStats.NONE);
             });
         } catch (DataIntegrityViolationException e) {
             throw ApiException.conflict("A source already uses this feed URL");
@@ -97,7 +112,7 @@ public class SourceAdminService {
         if (request.active() != null) {
             source.setActive(request.active());
         }
-        return SourceResponse.from(source, sourceTopics.of(id));
+        return SourceResponse.from(source, sourceTopics.of(id), articleCounts.of(id, weekAgo()));
     }
 
     /**
