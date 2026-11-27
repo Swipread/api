@@ -1995,6 +1995,7 @@
                   "  const sample = pm.response.json().find(s => s.feedUrl === \"https://example.org/rss\");",
                   "  pm.expect(sample).to.include.keys(\"id\", \"name\", \"siteUrl\", \"feedUrl\", \"language\", \"active\", \"topics\");",
                   "  pm.expect(sample.topics).to.be.an(\"array\");",
+                  "  pm.expect(sample.articleStats).to.include.keys(\"last7Days\", \"shortLast7Days\", \"summaryOnlyLast7Days\");",
                   "  pm.collectionVariables.set(\"sampleSourceId\", sample.id);",
                   "  pm.collectionVariables.set(\"sampleSourceName\", sample.name);",
                   "});"
@@ -2400,6 +2401,34 @@
                   "  pm.expect(body.last30Days.viewed).to.be.at.least(body.last7Days.viewed);",
                   "  pm.expect(body.daily).to.have.lengthOf(30);",
                   "  pm.expect(body.daily[29]).to.have.all.keys(\"date\", \"opened\", \"read\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pipeline status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/v1/admin/status"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"200 avec l'ingestion, l'origine du fil et les mails\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body).to.have.all.keys(\"generatedAt\", \"ingestion\", \"feedLast24Hours\", \"feedLast7Days\", \"mail\");",
+                  "  pm.expect(body.ingestion).to.include.keys(\"activeSources\", \"failingSources\", \"sourcesWithoutTopics\",",
+                  "    \"articlesLast24Hours\");",
+                  "  pm.expect(body.feedLast7Days).to.have.all.keys(\"shown\", \"fromRecommendations\");",
+                  "  pm.expect(body.feedLast7Days.fromRecommendations).to.be.at.most(body.feedLast7Days.shown);",
+                  "  pm.expect(body.mail).to.include.keys(\"pending\", \"failedLast7Days\");",
                   "});"
                 ]
               }

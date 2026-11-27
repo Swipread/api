@@ -16,6 +16,7 @@ tests {
     const sample = res.getBody().find(s => s.feedUrl === "https://example.org/rss");
     expect(sample).to.include.keys("id", "name", "siteUrl", "feedUrl", "language", "active", "topics");
     expect(sample.topics).to.be.an("array");
+    expect(sample.articleStats).to.include.keys("last7Days", "shortLast7Days", "summaryOnlyLast7Days");
     bru.setVar("sampleSourceId", sample.id);
     bru.setVar("sampleSourceName", sample.name);
   });

@@ -1,0 +1,24 @@
+meta {
+  name: Pipeline status
+  type: http
+  seq: 19
+}
+
+get {
+  url: {{baseUrl}}/v1/admin/status
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("200 avec l'ingestion, l'origine du fil et les mails", function () {
+    expect(res.getStatus()).to.equal(200);
+    const body = res.getBody();
+    expect(body).to.have.all.keys("generatedAt", "ingestion", "feedLast24Hours", "feedLast7Days", "mail");
+    expect(body.ingestion).to.include.keys("activeSources", "failingSources", "sourcesWithoutTopics",
+      "articlesLast24Hours");
+    expect(body.feedLast7Days).to.have.all.keys("shown", "fromRecommendations");
+    expect(body.feedLast7Days.fromRecommendations).to.be.at.most(body.feedLast7Days.shown);
+    expect(body.mail).to.include.keys("pending", "failedLast7Days");
+  });
+}
