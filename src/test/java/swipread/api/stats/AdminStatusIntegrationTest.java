@@ -10,6 +10,7 @@ import tools.jackson.databind.JsonNode;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -48,8 +49,9 @@ class AdminStatusIntegrationTest extends IntegrationTest {
         // L'administrateur n'entre pas dans les chiffres du fil
         impression(admin, "a_it0001", "r_admin", now.minusSeconds(200));
 
-        // Un mail en attente (pas avant 2100, le relais ne l'enverra pas) et un mail abandonné hier
-        Instant queuedAt = now.minus(Duration.ofDays(2));
+        // Un mail en attente (pas avant 2100, le relais ne l'enverra pas) et un mail abandonné hier. PostgreSQL garde
+        // la microseconde en arrondissant : l'instant est tronqué pour que la relecture ne tombe pas après lui.
+        Instant queuedAt = now.minus(Duration.ofDays(2)).truncatedTo(ChronoUnit.MICROS);
         jdbc.update("""
                 INSERT INTO app.mail_outbox (recipient, subject, text_body, html_body, created_at, next_attempt_at)
                 VALUES ('status@example.org', 'S', 'T', 'H', ?, '2100-01-01')
@@ -60,24 +62,28 @@ class AdminStatusIntegrationTest extends IntegrationTest {
                 VALUES ('status@example.org', 'S', 'T', 'H', 8, '2100-01-01', 'Refused', now() - interval '1 day')
                 """);
 
-        JsonNode after = readStatus(admin);
+        // Le mail dû en 2100 bloquerait le test du relais, qui attend une file vide : il part même si une
+        // assertion échoue.
+        try {
+            JsonNode after = readStatus(admin);
 
-        assertThat(delta(before, after, "ingestion", "activeSources")).isEqualTo(1);
-        assertThat(delta(before, after, "ingestion", "failingSources")).isEqualTo(1);
-        assertThat(delta(before, after, "ingestion", "sourcesWithoutTopics")).isEqualTo(1);
-        assertThat(after.get("ingestion").get("lastReadAt").isNull()).isFalse();
+            assertThat(delta(before, after, "ingestion", "activeSources")).isEqualTo(1);
+            assertThat(delta(before, after, "ingestion", "failingSources")).isEqualTo(1);
+            assertThat(delta(before, after, "ingestion", "sourcesWithoutTopics")).isEqualTo(1);
+            assertThat(after.get("ingestion").get("lastReadAt").isNull()).isFalse();
 
-        assertThat(delta(before, after, "feedLast24Hours", "shown")).isEqualTo(3);
-        assertThat(delta(before, after, "feedLast24Hours", "fromRecommendations")).isEqualTo(2);
-        // Sur 7 jours, l'affichage d'il y a 3 jours concerne un couple lecteur-article déjà compté
-        assertThat(delta(before, after, "feedLast7Days", "shown")).isEqualTo(3);
+            assertThat(delta(before, after, "feedLast24Hours", "shown")).isEqualTo(3);
+            assertThat(delta(before, after, "feedLast24Hours", "fromRecommendations")).isEqualTo(2);
+            // Sur 7 jours, l'affichage d'il y a 3 jours concerne un couple lecteur-article déjà compté
+            assertThat(delta(before, after, "feedLast7Days", "shown")).isEqualTo(3);
 
-        // Au moins le nôtre : l'inscription du lecteur met aussi en file un mail de vérification, peut-être déjà parti
-        assertThat(delta(before, after, "mail", "pending")).isBetween(1L, 2L);
-        assertThat(delta(before, after, "mail", "failedLast7Days")).isEqualTo(1);
-        assertThat(Instant.parse(after.get("mail").get("oldestPendingAt").asString())).isBeforeOrEqualTo(queuedAt);
-
-        jdbc.update("DELETE FROM app.mail_outbox WHERE recipient = 'status@example.org'");
+            // Au moins le nôtre : l'inscription du lecteur met aussi en file un mail de vérification, peut-être déjà parti
+            assertThat(delta(before, after, "mail", "pending")).isBetween(1L, 2L);
+            assertThat(delta(before, after, "mail", "failedLast7Days")).isEqualTo(1);
+            assertThat(Instant.parse(after.get("mail").get("oldestPendingAt").asString())).isBeforeOrEqualTo(queuedAt);
+        } finally {
+            jdbc.update("DELETE FROM app.mail_outbox WHERE recipient = 'status@example.org'");
+        }
     }
 
     @Test
