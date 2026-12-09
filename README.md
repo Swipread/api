@@ -99,12 +99,12 @@ More, including IntelliJ, database access and troubleshooting: [Getting started]
 
 | Area | Endpoints |
 | --- | --- |
-| Auth | `POST /v1/auth/register` · `login` · `refresh` · `logout` |
-| Profile | `GET` · `PATCH` · `DELETE /v1/me`, `PUT /v1/me/topics`, `GET /v1/topics` |
+| Auth | `POST /v1/auth/register` · `login` · `refresh` · `logout` · `email/verify` · `password/forgot` · `password/reset`, `PUT /v1/auth/password` |
+| Profile | `GET` · `PATCH` · `DELETE /v1/me`, `POST /v1/me/verification-email`, `PUT /v1/me/topics`, `GET /v1/topics` |
 | Feed | `GET /v1/feed` |
 | Events | `POST /v1/events` |
 | Lists | `GET /v1/me/saved`, `GET /v1/me/history` |
-| Admin | `/v1/admin/topics`, `/v1/admin/sources` |
+| Admin | `/v1/admin/topics`, `/v1/admin/sources`, `/v1/admin/users`, `GET /v1/admin/stats`, `GET /v1/admin/status` |
 
 Full reference: [API reference](docs/api.md).
 
@@ -112,8 +112,8 @@ Full reference: [API reference](docs/api.md).
 
 ```text
 src/main/java/swipread/api/
-├── auth/       sign-up, login, refresh tokens
-├── user/       profile, account deletion, saved list, history
+├── auth/       sign-up, login, refresh tokens, email verification, passwords
+├── user/       profile, account deletion, saved list, history, accounts administration
 ├── topic/      topics and their administration
 ├── article/    article reads
 ├── source/     source administration and topics, feed check, SSRF-safe HTTP client
@@ -121,10 +121,12 @@ src/main/java/swipread/api/
 ├── feed/       Redis stock, paging, refill, fallback
 ├── reco/       recommender client and mock
 ├── event/      event ingestion, aggregation, outbox, partitions
+├── mail/       mail outbox and relay, templates
+├── stats/      dashboard figures and pipeline status for the administration
 ├── security/   JWT, roles, CORS
 └── common/     errors, ids, OpenAPI, validation, scheduling
 src/main/resources/db/
-├── migration/  Flyway migrations V1–V8
+├── migration/  Flyway migrations V1–V12
 ├── seed/       topics and admin account (dev, test)
 └── dev-data/   sample articles (dev)
 ```
@@ -141,7 +143,7 @@ Code is organised by feature; Flyway owns the schema. → [Architecture](docs/ar
 
 ## Configuration and deployment
 
-In production the API runs without a profile and reads everything from environment variables (database, Redis, JWT secret, recommender URL, allowed origins). Version 1.2.1 is in production (the 1.2.0 code rebuilt on Java 25.0.5.1 for CVE-2026-114938): a version tag on `main` runs the checks, builds the container image, deploys it and creates the GitHub release. → [Configuration](docs/configuration.md), [Deployment](docs/deployment.md#releasing)
+In production the API runs without a profile and reads everything from environment variables (database, Redis, JWT secret, recommender URL, allowed origins). Version 1.3.0 is in production (the administration's dashboard figures, pipeline status, per-source ingestion health and accounts management, and the role checked on every request): a version tag on `main` runs the checks, builds the container image, deploys it and creates the GitHub release. → [Configuration](docs/configuration.md), [Deployment](docs/deployment.md#releasing)
 
 ## Project status
 
